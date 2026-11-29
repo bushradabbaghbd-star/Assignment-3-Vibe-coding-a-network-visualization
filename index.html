@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DDF Funders Network</title>
+<meta name="description" content="Interactive network of foundations that pooled funds with the Doris Duke Foundation.">
+<style>
+  :root {
+    --bg: #fafaf8; --surface: #ffffff; --ink: #191919; --ink-2: #555; --ink-3: #8a8a8a;
+    --line: #e6e4df; --accent: #191919; --ring: #191919; --edge: #9c9c9c; --edge-faint: #cfcfcf;
+    --focus: #257de0;
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); }
+  button, select, input { font: inherit; color: inherit; }
+  button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  header { text-align: center; padding: 22px 16px 6px; }
+  h1 { margin: 0; font-size: clamp(26px, 4vw, 40px); letter-spacing: -0.02em; font-weight: 700; }
+  .sub { margin: 6px auto 0; color: var(--ink-2); font-size: 15px; max-width: 720px; line-height: 1.45; }
+
+  .controls { max-width: 1280px; margin: 14px auto 0; padding: 10px 14px; background: #f0efeb; border-radius: 12px;
+    display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--surface);
+    border-radius: 999px; padding: 5px 12px 5px 9px; font-size: 13px; cursor: pointer; min-height: 32px; }
+  .chip .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .chip[aria-pressed="false"] { opacity: .45; }
+  .chip[aria-pressed="false"] .dot { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+  .ctl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+  select, .search input { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 8px; min-height: 32px; }
+  select { max-width: 260px; }
+  .search { position: relative; }
+  .search input { width: 200px; }
+  .timeline { display: flex; align-items: center; gap: 10px; flex: 1 1 320px; font-size: 13px; color: var(--ink-2); }
+  .timeline input[type=range] { flex: 1; accent-color: var(--ink); min-width: 120px; }
+  .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; cursor: pointer; min-height: 32px; font-size: 13px; }
+  .btn:hover { background: #f6f6f4; }
+  .yearval { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 64px; }
+
+  main { max-width: 1280px; margin: 12px auto 0; display: grid; grid-template-columns: 1fr 340px; gap: 14px; padding: 0 14px 24px; }
+  .stage { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; height: min(74vh, 760px); min-height: 460px; }
+  svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  svg:active { cursor: grabbing; }
+  .bigyear { position: absolute; top: 10px; left: 16px; font: 300 50px Helvetica, Arial, sans-serif; color: #d6d6d6; pointer-events: none; }
+  .stage-tools { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .stage-tools .btn { width: 36px; height: 36px; padding: 0; font-size: 18px; line-height: 1; }
+  .stage-tools .btn.wide { width: auto; padding: 0 10px; font-size: 13px; }
+  .hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--ink); color: #fff; font-size: 13px;
+    padding: 8px 14px; border-radius: 999px; display: flex; gap: 10px; align-items: center; box-shadow: 0 4px 16px rgba(0,0,0,.15); transition: opacity .4s; white-space: nowrap; }
+  .hint button { background: none; border: 0; color: #bbb; cursor: pointer; font-size: 15px; padding: 0 2px; }
+  .hint.hide { opacity: 0; pointer-events: none; }
+  .legend-size { position: absolute; left: 14px; bottom: 12px; font-size: 11.5px; color: var(--ink-3); line-height: 1.5; pointer-events: none; }
+
+  .node-label { font-size: 10.5px; fill: var(--ink-2); pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+  .node-label.strong { fill: var(--ink); font-weight: 600; }
+  .node-label.center { font-size: 13px; font-weight: 700; fill: var(--ink); }
+  .node { cursor: pointer; }
+  .node .hit { fill: transparent; }
+  .faded { opacity: .12; }
+  .inactive { opacity: .06; pointer-events: none; }
+  .ring { fill: none; stroke: var(--ring); stroke-width: 2; }
+
+  .tooltip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 12.5px; line-height: 1.45; padding: 8px 10px; border-radius: 8px;
+    max-width: 280px; opacity: 0; transition: opacity .12s; z-index: 20; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+  .tooltip b { font-weight: 600; }
+  .tooltip .more { color: #bdbdbd; font-size: 11.5px; margin-top: 3px; }
+
+  aside { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 18px; height: min(74vh, 760px); min-height: 460px; overflow: auto; }
+  aside h2 { font-size: 18px; margin: 4px 0 4px; line-height: 1.25; }
+  aside h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 18px 0 6px; font-weight: 600; }
+  aside p { font-size: 14px; line-height: 1.5; color: var(--ink-2); margin: 6px 0; }
+  .back { display: block; background: none; border: 0; padding: 4px 0 8px; cursor: pointer; color: var(--ink-2); font-size: 13px; }
+  .back:hover { color: var(--ink); text-decoration: underline; }
+  .list { list-style: none; padding: 0; margin: 0; }
+  .list li { border-top: 1px solid #f0efeb; }
+  .list li:first-child { border-top: 0; }
+  .rowbtn { width: 100%; text-align: left; background: none; border: 0; padding: 8px 4px; cursor: pointer; display: flex; gap: 8px; align-items: center; font-size: 14px; border-radius: 6px; }
+  .rowbtn:hover { background: #f6f6f4; }
+  .rowbtn .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .rowbtn .meta { margin-left: auto; color: var(--ink-3); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rowbtn .arrow { color: var(--ink-3); }
+  .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); background: #f3f2ee; border-radius: 999px; padding: 3px 9px; margin: 2px 4px 2px 0; }
+  .tag .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13.5px; margin: 8px 0; }
+  .facts dt { color: var(--ink-3); } .facts dd { margin: 0; }
+  .src a { color: var(--ink); font-size: 13px; }
+  .stat-row { display: flex; gap: 8px; margin: 12px 0 4px; }
+  .stat { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: none; cursor: pointer; text-align: left; }
+  .stat:hover { background: #f6f6f4; }
+  .stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12.5px; color: var(--ink-2); }
+  .tips { padding-left: 18px; margin: 6px 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+  details { margin-top: 14px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
+  summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+  footer { max-width: 1280px; margin: 0 auto; padding: 0 14px 30px; font-size: 13px; color: var(--ink-3); display: flex; gap: 18px; flex-wrap: wrap; }
+  footer a { color: var(--ink-2); }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    aside { height: auto; min-height: 0; }
+    .stage { height: auto; aspect-ratio: 1 / 1.05; min-height: 0; }
+    .hint { top: auto; bottom: 10px; font-size: 12px; }
+    .search input { width: 160px; }
+    .bigyear { font-size: 38px; }
+    .legend-size { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>DDF Funders Network</h1>
+  <p class="sub">Foundations that pooled money with the Doris Duke Foundation (DDF) on shared grant programs, 2020–2026.</p>
+</header>
+
+<div class="controls" role="group" aria-label="Filters">
+  <div class="chips" id="areaChips" aria-label="DDF program areas (click to show or hide)"></div>
+  <label class="ctl">Grant program
+    <select id="programSelect"><option value="">All programs</option></select>
+  </label>
+  <div class="search ctl">
+    <label for="searchInput">Find a funder</label>
+    <input id="searchInput" list="funderList" placeholder="e.g. Ford" autocomplete="off">
+    <datalist id="funderList"></datalist>
+  </div>
+  <div class="timeline">
+    <button class="btn" id="playBtn" aria-label="Play timeline">▶ Play</button>
+    <span>Launched by</span>
+    <input type="range" id="yearSlider" min="2020" max="2026" step="1" value="2026" aria-label="Show programs launched up to this year">
+    <span class="yearval" id="yearVal">2026</span>
+  </div>
+</div>
+
+<main>
+  <div class="stage" id="stage">
+    <svg id="viz" role="img" aria-label="Network graph. The Doris Duke Foundation sits in the center; each dot is a co-funder."></svg>
+    <div class="bigyear" id="bigYear" hidden></div>
+    <div class="stage-tools">
+      <button class="btn" id="zoomIn" aria-label="Zoom in">+</button>
+      <button class="btn" id="zoomOut" aria-label="Zoom out">−</button>
+      <button class="btn wide" id="resetBtn" title="Clear selection and filters (Esc)">Reset</button>
+    </div>
+    <div class="legend-size">Dot size = number of programs shared with DDF<br>Line width = same · faint lines = funders in the same program</div>
+    <div class="hint" id="hint" role="status"><span id="hintText">👆 Hover or tap a dot · click for details · scroll to zoom</span><button id="hintClose" aria-label="Dismiss hint">×</button></div>
+  </div>
+  <aside id="panel" aria-live="polite"></aside>
+</main>
+
+<footer>
+  <a href="how-claude-built-this.html">How Claude built this network visualization →</a>
+  <span>Data: press releases and program pages, cited in each program card. Compiled Nov 2026.</span>
+</footer>
+
+<div class="tooltip" id="tooltip" role="tooltip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="data.js"></script>
+<script>
+(() => {
+  const D = window.DDF_DATA;
+  const CENTER = D.center;
+  const areaColor = Object.fromEntries(D.areas.map(a => [a.id, a.color]));
+  const progById = Object.fromEntries(D.programs.map(p => [p.id, p]));
+  const fullName = n => D.fullNames[n] || n;
+
+  // ---------- Build graph ----------
+  const funders = new Map(); // name -> {id, programs:[ids]}
+  funders.set(CENTER, { id: CENTER, programs: D.programs.map(p => p.id), center: true });
+  D.programs.forEach(p => {
+    [...new Set(p.funders)].forEach(f => {
+      if (!funders.has(f)) funders.set(f, { id: f, programs: [] });
+      funders.get(f).programs.push(p.id);
+    });
+  });
+  const nodes = [...funders.values()];
+  nodes.forEach(n => {
+    n.areas = [...new Set(n.programs.map(id => progById[id].area))];
+    n.count = n.center ? D.programs.length : n.programs.length;
+    n.r = n.center ? 16 : 5 + 3.2 * (n.count - 1);
+  });
+
+  // DDF links (one per funder, weight = shared programs)
+  const links = nodes.filter(n => !n.center).map(n => ({ source: CENTER, target: n.id, ddf: true, programs: n.programs.slice() }));
+  // Co-funding links between non-DDF funders in the same program
+  const coKey = new Map();
+  D.programs.forEach(p => {
+    const fs = [...new Set(p.funders)];
+    for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
+      const [a, b] = [fs[i], fs[j]].sort();
+      const k = a + "|" + b;
+      if (!coKey.has(k)) coKey.set(k, { source: a, target: b, ddf: false, programs: [] });
+      coKey.get(k).programs.push(p.id);
+    }
+  });
+  const coLinks = [...coKey.values()];
+
+  // ---------- Layout: program anchors around DDF, funders pulled to the mean of their programs ----------
+  const W = 1100, H = 800, cx = W / 2, cy = H / 2;
+  const areaOrder = D.areas.map(a => a.id);
+  const progOrder = D.programs.slice().sort((a, b) => areaOrder.indexOf(a.area) - areaOrder.indexOf(b.area) || a.year - b.year);
+  const anchor = {};
+  progOrder.forEach((p, i) => {
+    const ang = -Math.PI / 2 + (i / progOrder.length) * Math.PI * 2;
+    const rad = 270 + Math.min(70, p.funders.length * 2.2);
+    anchor[p.id] = { x: cx + Math.cos(ang) * rad * 1.25, y: cy + Math.sin(ang) * rad * 0.92 };
+  });
+  nodes.forEach(n => {
+    if (n.center) { n.fx = cx; n.fy = cy; return; }
+    n.tx = d3.mean(n.programs, id => anchor[id].x);
+    n.ty = d3.mean(n.programs, id => anchor[id].y);
+    // multi-program funders sit closer to DDF
+    if (n.count > 1) { n.tx = cx + (n.tx - cx) * 0.62; n.ty = cy + (n.ty - cy) * 0.62 + (n.ty < cy ? -20 : 20); }
+    n.x = n.tx + (Math.random() - .5) * 40; n.y = n.ty + (Math.random() - .5) * 40;
+  });
+  const sim = d3.forceSimulation(nodes)
+    .force("x", d3.forceX(d => d.tx ?? cx).strength(0.22))
+    .force("y", d3.forceY(d => d.ty ?? cy).strength(0.22))
+    .force("charge", d3.forceManyBody().strength(-70).distanceMax(220))
+    .force("collide", d3.forceCollide(d => d.r + (d.center ? 40 : 14)).iterations(3))
+    .stop();
+  for (let i = 0; i < 400; i++) sim.tick(); // settle once: a stable map is easier to learn than a jiggling one
+
+  const byId = new Map(nodes.map(n => [n.id, n]));
+  [...links, ...coLinks].forEach(l => { l.source = byId.get(l.source); l.target = byId.get(l.target); });
+
+  // neighbors
+  const nbrs = new Map(nodes.map(n => [n.id, new Set()]));
+  [...links, ...coLinks].forEach(l => { nbrs.get(l.source.id).add(l.target.id); nbrs.get(l.target.id).add(l.source.id); });
+
+  // ---------- Draw ----------
+  // fit the view to the settled layout so the graph fills the frame
+  const pad = 70;
+  const x0 = d3.min(nodes, d => d.x - d.r) - pad, x1 = d3.max(nodes, d => d.x + d.r) + pad;
+  const y0 = d3.min(nodes, d => d.y - d.r) - pad * 0.8, y1 = d3.max(nodes, d => d.y + d.r) + pad * 1.1;
+  const VBW = x1 - x0, VBH = y1 - y0;
+  const svg = d3.select("#viz").attr("viewBox", `${x0} ${y0} ${VBW} ${y1 - y0}`).attr("preserveAspectRatio", "xMidYMid meet");
+  const root = svg.append("g");
+  const gCo = root.append("g").attr("class", "co");
+  const gLinks = root.append("g");
+  const gNodes = root.append("g");
+  const gLabels = root.append("g");
+
+  const coSel = gCo.selectAll("line").data(coLinks).join("line")
+    .attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y)
+    .attr("stroke", "var(--edge-faint)").attr("stroke-width", .6).attr("stroke-opacity", .35);
+
+  const linkSel = gLinks.selectAll("g").data(links).join("g").style("cursor", "pointer");
+  linkSel.append("line").attr("class", "vis")
+    .attr("stroke", "var(--edge)").attr("stroke-opacity", .55).attr("stroke-linecap", "round")
+    .attr("stroke-width", d => 0.8 + 1.3 * (d.programs.length - 1) + (d.programs.length > 1 ? 0.6 : 0));
+  linkSel.append("line").attr("class", "hitline").attr("stroke", "transparent").attr("stroke-width", 10);
+  linkSel.selectAll("line").attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+
+  const pie = d3.pie().value(1).sort(null);
+  const nodeSel = gNodes.selectAll("g").data(nodes).join("g").attr("class", "node")
+    .attr("transform", d => `translate(${d.x},${d.y})`);
+  nodeSel.append("circle").attr("class", "ring").attr("r", d => d.r + 4).attr("opacity", 0);
+  nodeSel.each(function (d) {
+    const g = d3.select(this);
+    if (d.center) { g.append("circle").attr("r", d.r).attr("fill", "var(--ink)"); return; }
+    if (d.areas.length === 1) {
+      g.append("circle").attr("r", d.r).attr("fill", areaColor[d.areas[0]]).attr("stroke", "#fff").attr("stroke-width", 1.5);
+    } else { // split dot for funders spanning several DDF program areas
+      const arc = d3.arc().innerRadius(0).outerRadius(d.r);
+      g.selectAll("path").data(pie(d.areas)).join("path").attr("d", arc).attr("fill", a => areaColor[a.data]).attr("stroke", "#fff").attr("stroke-width", 1);
+      g.append("circle").attr("r", d.r).attr("fill", "none").attr("stroke", "#fff").attr("stroke-width", 1.5);
+    }
+  });
+  // generous invisible tap target (≥ 14px) for touch screens
+  nodeSel.append("circle").attr("class", "hit");
+  function unitsPerPx() { // graph units per screen pixel at the current zoom
+    const r = svg.node().getBoundingClientRect();
+    return 1 / (Math.min(r.width / VBW, r.height / VBH) * (k || 1));
+  }
+  function sizeHits() {
+    const scr = 1 / unitsPerPx(); // screen px per graph unit
+    const minPx = (matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0) ? 22 : 12;   // ≥44px wide tap target on touch
+    nodeSel.select(".hit").attr("r", d => Math.max(d.r + 4, minPx / scr));
+  }
+  addEventListener("resize", () => { sizeHits(); updateLabels(); });
+
+  const labelSel = gLabels.selectAll("text").data(nodes).join("text")
+    .attr("class", d => "node-label" + (d.center ? " center" : d.count > 1 ? " strong" : ""))
+    .attr("x", d => d.x).attr("y", d => d.center ? d.y - d.r - 8 : d.y + d.r + 12).attr("text-anchor", "middle")
+    .text(d => d.center ? "Doris Duke Foundation" : d.id);
+
+  // ---------- Zoom ----------
+  let k = 1;
+  const zoom = d3.zoom().scaleExtent([0.6, 5]).on("zoom", e => { root.attr("transform", e.transform); k = e.transform.k; sizeHits(); updateLabels(); });
+  svg.call(zoom).on("dblclick.zoom", null);
+  d3.select("#zoomIn").on("click", () => svg.transition().duration(250).call(zoom.scaleBy, 1.4));
+  d3.select("#zoomOut").on("click", () => svg.transition().duration(250).call(zoom.scaleBy, 1 / 1.4));
+
+  // ---------- State ----------
+  const state = { areas: new Set(areaOrder), program: "", year: 2026, focus: null, hover: null, view: "home", back: [] };
+
+  const progVisible = p => state.areas.has(p.area) && p.year <= state.year && (!state.program || state.program === p.id);
+  const activeProgs = () => new Set(D.programs.filter(progVisible).map(p => p.id));
+
+  function updateLabels() {
+    const act = activeProgs();
+    const hl = highlightSet();
+    const f = state.hover || state.focus;
+    const want = d => {
+      if (!nodeActive(d, act)) return false;
+      if (d.center || d.id === f) return true;
+      if (hl) return hl.has(d.id);
+      return d.count > 1 || k >= 1.7;   // repeat partners always; one-time partners when zoomed in
+    };
+    // Greedy de-overlap: higher-priority labels claim space first, colliding ones are hidden
+    const pri = d => (d.center ? 1e6 : 0) + (d.id === f ? 1e5 : 0) + d.count * 100 + d.r;
+    const cand = nodes.filter(want).sort((a, b) => pri(b) - pri(a));
+    const placed = [], show = new Set();
+    const s = unitsPerPx();
+    labelSel.style("font-size", d => (d.center ? 13 : 10.5) * s + "px");
+    cand.forEach(d => {
+      const w = (d.id.length * 5.9 + 6) * (d.center ? 1.25 : 1) * s, h = 12 * s;
+      const y = d.center ? d.y - d.r - 8 * s : d.y + d.r + 12 * s;
+      const box = { x0: d.x - w / 2, x1: d.x + w / 2, y0: y - h, y1: y + 2 * s };
+      if (placed.some(b => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) return;
+      placed.push(box); show.add(d.id);
+    });
+    labelSel.attr("display", d => show.has(d.id) ? null : "none").attr("y", d => d.center ? d.y - d.r - 8 * s : d.y + d.r + 12 * s);
+  }
+  const nodeActive = (d, act) => d.center || d.programs.some(id => act.has(id));
+
+  function highlightSet() {
+    const f = state.hover || state.focus;
+    if (f) { const s = new Set(nbrs.get(f)); s.add(f); s.add(CENTER); return restrictToActive(s); }
+    if (state.program) { const p = progById[state.program]; return new Set([CENTER, ...p.funders]); }
+    return null;
+  }
+  function restrictToActive(s) { const act = activeProgs(); return new Set([...s].filter(id => nodeActive(byId.get(id), act))); }
+
+  function render() {
+    const act = activeProgs();
+    const hl = highlightSet();
+    const f = state.hover || state.focus;
+    nodeSel.classed("inactive", d => !nodeActive(d, act))
+      .classed("faded", d => nodeActive(d, act) && hl && !hl.has(d.id));
+    nodeSel.select(".ring").attr("opacity", d => (state.program && hl && hl.has(d.id) && !d.center) || d.id === state.focus ? 1 : 0);
+    const linkActive = l => l.programs.some(id => act.has(id));
+    linkSel.classed("inactive", d => !linkActive(d))
+      .classed("faded", d => linkActive(d) && hl && !hl.has(d.target.id));
+    coSel.attr("display", d => linkActive(d) ? null : "none")
+      .attr("stroke", d => {
+        const on = f ? (d.source.id === f || d.target.id === f) : (state.program && d.programs.includes(state.program));
+        return on ? "#8f8f8f" : "var(--edge-faint)";
+      })
+      .attr("stroke-opacity", d => {
+        if (f) return (d.source.id === f || d.target.id === f) && d.programs.some(id => act.has(id)) ? .7 : .05;
+        if (state.program) return d.programs.includes(state.program) ? .6 : .04;
+        return .35;
+      })
+      .attr("stroke-width", d => (f && (d.source.id === f || d.target.id === f)) || (state.program && d.programs.includes(state.program)) ? 1 : .6);
+    updateLabels();
+    const big = document.getElementById("bigYear");
+    big.hidden = !(playing || state.year < 2026);
+    big.textContent = state.year < 2026 || playing ? state.year : "";
+  }
+
+  // ---------- Tooltip ----------
+  const tip = d3.select("#tooltip");
+  function showTip(html, e) {
+    tip.html(html).style("opacity", 1);
+    const t = tip.node().getBoundingClientRect();
+    let x = e.clientX + 14, y = e.clientY + 14;
+    if (x + t.width > innerWidth - 8) x = e.clientX - t.width - 14;
+    if (y + t.height > innerHeight - 8) y = e.clientY - t.height - 14;
+    tip.style("left", x + "px").style("top", y + "px");
+  }
+  const hideTip = () => tip.style("opacity", 0);
+  const progNames = ids => ids.map(id => progById[id].name);
+
+  nodeSel
+    .on("pointerenter", (e, d) => {
+      state.hover = d.id; render();
+      const html = d.center
+        ? `<b>Doris Duke Foundation</b><br>${D.programs.length} pooled programs with ${nodes.length - 1} co-funders<div class="more">Click for the full list</div>`
+        : `<b>${fullName(d.id)}</b><br><b>${d.count}</b> program${d.count > 1 ? "s" : ""} with DDF:<br>${progNames(d.programs).map(n => "· " + n).join("<br>")}<div class="more">Click for details →</div>`;
+      showTip(html, e); dismissHint();
+    })
+    .on("pointermove", (e) => { tip.style("opacity") > 0 && showTip(tip.html(), e); })
+    .on("pointerleave", () => { state.hover = null; hideTip(); render(); })
+    .on("click", (e, d) => { e.stopPropagation(); hideTip(); state.hover = null; d.center ? openHome(true) : openFunder(d.id); });
+
+  linkSel
+    .on("pointerenter", (e, d) => {
+      d3.select(e.currentTarget).select(".vis").attr("stroke", "#555").attr("stroke-opacity", .9);
+      showTip(`<b>DDF ↔ ${fullName(d.target.id)}</b><br>${d.programs.length} shared program${d.programs.length > 1 ? "s" : ""}:<br>${progNames(d.programs).map(n => "· " + n).join("<br>")}<div class="more">Click for details →</div>`, e);
+    })
+    .on("pointermove", e => showTip(tip.html(), e))
+    .on("pointerleave", e => { d3.select(e.currentTarget).select(".vis").attr("stroke", "var(--edge)").attr("stroke-opacity", .55); hideTip(); })
+    .on("click", (e, d) => { e.stopPropagation(); hideTip(); openFunder(d.target.id); });
+
+  svg.on("click", () => { if (state.focus || state.program) resetAll(); });
+
+  // ---------- Panel ----------
+  const panel = document.getElementById("panel");
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const dot = a => `<span class="dot" style="background:${areaColor[a]}"></span>`;
+  const backBtn = () => state.back.length ? `<button class="back" data-back>‹ Back to ${esc(state.back[state.back.length - 1].label)}</button>` : "";
+
+  function pushBack(label, fn) { state.back.push({ label, fn }); }
+  function wirePanel() {
+    panel.querySelectorAll("[data-funder]").forEach(b => b.onclick = () => { pushCurrent(); openFunder(b.dataset.funder, true); });
+    panel.querySelectorAll("[data-program]").forEach(b => b.onclick = () => { pushCurrent(); openProgram(b.dataset.program, true); });
+    panel.querySelectorAll("[data-list]").forEach(b => b.onclick = () => { pushCurrent(); b.dataset.list === "funders" ? openFunderList(true) : openProgramList(true); });
+    const bb = panel.querySelector("[data-back]");
+    if (bb) bb.onclick = () => { const s = state.back.pop(); s.fn(); };
+    panel.scrollTop = 0;
+  }
+  let current = { label: "overview", fn: () => openHome(true) };
+  function pushCurrent() { state.back.push(current); }
+
+  function openHome(keepBack) {
+    if (!keepBack) state.back = [];
+    state.focus = null; state.view = "home";
+    current = { label: "overview", fn: () => openHome(true) };
+    panel.innerHTML = `
+      ${backBtn()}
+      <h2>Who does DDF pool money with?</h2>
+      <p>DDF sits at the center. Each dot around it is a foundation that put money into at least one shared program with DDF.</p>
+      <div class="stat-row">
+        <button class="stat" data-list="funders"><b>${nodes.length - 1}</b><span>co-funders ›</span></button>
+        <button class="stat" data-list="programs"><b>${D.programs.length}</b><span>pooled programs ›</span></button>
+      </div>
+      <h3>How to explore</h3>
+      <ul class="tips">
+        <li><b>Hover</b> a dot to see its shared programs. <b>Click</b> it to pin the details here.</li>
+        <li><b>Labeled, bigger dots</b> are repeat partners (2+ programs). Zoom in to see every name.</li>
+        <li>Use <b>Grant program</b> or the colored chips to narrow the view; press <b>▶ Play</b> to watch the network grow.</li>
+        <li><b>Esc</b> or <b>Reset</b> clears everything.</li>
+      </ul>
+      <h3>Most frequent partners</h3>
+      <ul class="list">${nodes.filter(n => !n.center).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id)).slice(0, 6).map(funderRow).join("")}</ul>
+      <details><summary>About this data</summary>
+        <p>Programs were found by searching DDF's website and news coverage for funds where several foundations pooled or co-committed money. Each roster comes from a press release or the program's own page (linked in every program card). Colors follow DDF's official program names; "Cross-program" is a fund not tied to one program. Rosters reflect announced partners, so later or unnamed contributors may be missing. Two known gaps: the Mosaic Network and Fund (27 donors, roster not public) is not shown, and "Building Bridges" has no multi-funder program in this set.</p>
+      </details>`;
+    wirePanel(); render();
+  }
+  function funderRow(n) {
+    return `<li><button class="rowbtn" data-funder="${esc(n.id)}">${n.areas.map(dot).join("")}<span>${esc(n.id)}</span><span class="meta">${n.count} program${n.count > 1 ? "s" : ""}</span><span class="arrow">›</span></button></li>`;
+  }
+  function programRow(p) {
+    return `<li><button class="rowbtn" data-program="${p.id}">${dot(p.area)}<span>${esc(p.name)}</span><span class="meta">${p.year} · ${p.funders.length + 1}</span><span class="arrow">›</span></button></li>`;
+  }
+  function openFunderList(keepBack) {
+    if (!keepBack) state.back = [];
+    current = { label: "funders list", fn: () => openFunderList(true) };
+    const list = nodes.filter(n => !n.center).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
+    panel.innerHTML = `${backBtn()}<h2>${list.length} co-funders</h2><p>Sorted by number of programs shared with DDF, then A–Z.</p><ul class="list">${list.map(funderRow).join("")}</ul>`;
+    wirePanel();
+  }
+  function openProgramList(keepBack) {
+    if (!keepBack) state.back = [];
+    current = { label: "programs list", fn: () => openProgramList(true) };
+    const list = D.programs.slice().sort((a, b) => b.year - a.year);
+    panel.innerHTML = `${backBtn()}<h2>${list.length} pooled programs</h2><p>Newest first. Number = funders including DDF.</p><ul class="list">${list.map(programRow).join("")}</ul>`;
+    wirePanel();
+  }
+  function openFunder(id, keepBack) {
+    if (!keepBack) { state.back = [{ label: "overview", fn: () => { resetFocus(); openHome(true); } }]; }
+    const n = byId.get(id);
+    state.focus = id; state.view = "funder";
+    current = { label: id, fn: () => openFunder(id, true) };
+    const partners = new Map();
+    n.programs.forEach(pid => progById[pid].funders.forEach(f => { if (f !== id) partners.set(f, (partners.get(f) || 0) + 1); }));
+    const top = [...partners.entries()].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]);
+    panel.innerHTML = `
+      ${backBtn()}
+      <h2>${esc(fullName(id))}</h2>
+      <div>${n.areas.map(a => `<span class="tag">${dot(a)}${a}</span>`).join("")}</div>
+      <p><b style="color:var(--ink);font-size:16px">${n.count}</b> program${n.count > 1 ? "s" : ""} with DDF</p>
+      <h3>Shared programs</h3>
+      <ul class="list">${n.programs.map(pid => programRow(progById[pid])).join("")}</ul>
+      ${top.length ? `<h3>Also co-funds repeatedly with</h3><ul class="list">${top.map(([f, c]) => `<li><button class="rowbtn" data-funder="${esc(f)}">${byId.get(f).areas.map(dot).join("")}<span>${esc(f)}</span><span class="meta">${c} together</span><span class="arrow">›</span></button></li>`).join("")}</ul>` : ""}
+      <p style="margin-top:14px;font-size:12.5px;color:var(--ink-3)">The graph now highlights ${esc(id)} and every funder it shares a program with.</p>`;
+    wirePanel(); render();
+  }
+  function openProgram(pid, keepBack) {
+    if (!keepBack) state.back = [{ label: "overview", fn: () => { resetAll(); } }];
+    const p = progById[pid];
+    state.focus = null; state.program = pid; state.view = "program";
+    document.getElementById("programSelect").value = pid;
+    // make sure the program is visible under current filters
+    if (!state.areas.has(p.area)) { state.areas.add(p.area); syncChips(); }
+    if (p.year > state.year) setYear(2026);
+    current = { label: p.name, fn: () => openProgram(pid, true) };
+    const fs = [CENTER, ...p.funders];
+    panel.innerHTML = `
+      ${backBtn()}
+      <span class="tag">${dot(p.area)}${p.area}</span>
+      <h2>${esc(p.name)}</h2>
+      <p>${esc(p.blurb)}</p>
+      <dl class="facts"><dt>Launched</dt><dd>${p.year}</dd><dt>Amount</dt><dd>${esc(p.amount)}</dd><dt>Run by</dt><dd>${esc(p.admin)}</dd></dl>
+      <h3>${fs.length} funders</h3>
+      <ul class="list">${fs.map(f => f === CENTER ? `<li><span class="rowbtn" style="cursor:default"><span class="dot" style="background:var(--ink)"></span><span>Doris Duke Foundation</span></span></li>` : funderRow(byId.get(f))).join("")}</ul>
+      <h3>Sources</h3>
+      <ul class="tips src">${p.sources.map(s => `<li><a href="${s.u}" target="_blank" rel="noopener">${esc(s.t)} ↗</a></li>`).join("")}</ul>`;
+    wirePanel(); render();
+  }
+
+  // ---------- Controls ----------
+  const chips = d3.select("#areaChips");
+  D.areas.forEach(a => {
+    chips.append("button").attr("class", "chip").attr("aria-pressed", "true").attr("data-area", a.id)
+      .attr("title", `Show or hide ${a.id} programs`)
+      .html(`<span class="dot" style="background:${a.color}"></span>${a.id}`)
+      .on("click", function () {
+        if (state.areas.has(a.id) && state.areas.size === 1) { areaOrder.forEach(x => state.areas.add(x)); }
+        else if (state.areas.size === areaOrder.length) { state.areas.clear(); state.areas.add(a.id); } // first click isolates
+        else state.areas.has(a.id) ? state.areas.delete(a.id) : state.areas.add(a.id);
+        if (state.program && !state.areas.has(progById[state.program].area)) clearProgram();
+        syncChips(); render(); dismissHint();
+      });
+  });
+  function syncChips() { chips.selectAll(".chip").attr("aria-pressed", function () { return state.areas.has(this.dataset.area); }); }
+
+  const sel = document.getElementById("programSelect");
+  areaOrder.forEach(area => {
+    const ps = D.programs.filter(p => p.area === area);
+    if (!ps.length) return;
+    const og = document.createElement("optgroup"); og.label = area;
+    ps.forEach(p => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.name; og.appendChild(o); });
+    sel.appendChild(og);
+  });
+  sel.onchange = () => { sel.value ? openProgram(sel.value) : resetAll(); dismissHint(); };
+  function clearProgram() { state.program = ""; sel.value = ""; }
+
+  const dl = document.getElementById("funderList");
+  nodes.filter(n => !n.center).sort((a, b) => a.id.localeCompare(b.id)).forEach(n => { const o = document.createElement("option"); o.value = n.id; dl.appendChild(o); });
+  const search = document.getElementById("searchInput");
+  const tryOpen = () => {
+    const q = search.value.trim().toLowerCase(); if (!q) return;
+    const hit = nodes.find(n => !n.center && n.id.toLowerCase() === q) || nodes.find(n => !n.center && (n.id.toLowerCase().includes(q) || fullName(n.id).toLowerCase().includes(q)));
+    if (hit) { clearProgram(); openFunder(hit.id); dismissHint(); }
+  };
+  search.addEventListener("change", tryOpen);
+  search.addEventListener("keydown", e => { if (e.key === "Enter") tryOpen(); });
+
+  const slider = document.getElementById("yearSlider"), yearVal = document.getElementById("yearVal");
+  function setYear(y) { state.year = +y; slider.value = y; yearVal.textContent = y === 2026 ? "2026 (all)" : y; render(); }
+  slider.oninput = () => { stopPlay(); setYear(slider.value); };
+  let playing = false, timer = null;
+  const playBtn = document.getElementById("playBtn");
+  function stopPlay() { playing = false; clearInterval(timer); playBtn.textContent = "▶ Play"; playBtn.setAttribute("aria-label", "Play timeline"); render(); }
+  playBtn.onclick = () => {
+    if (playing) return stopPlay();
+    playing = true; playBtn.textContent = "❚❚ Pause"; playBtn.setAttribute("aria-label", "Pause timeline");
+    let y = state.year >= 2026 ? 2020 : state.year; setYear(y);
+    timer = setInterval(() => { y++; if (y > 2026) { stopPlay(); return; } setYear(y); }, 1100);
+    dismissHint();
+  };
+
+  function resetFocus() { state.focus = null; }
+  function resetAll() {
+    stopPlay(); state.focus = null; state.hover = null; clearProgram();
+    areaOrder.forEach(a => state.areas.add(a)); syncChips(); setYear(2026);
+    svg.transition().duration(300).call(zoom.transform, d3.zoomIdentity);
+    search.value = ""; openHome();
+  }
+  document.getElementById("resetBtn").onclick = e => { e.stopPropagation(); resetAll(); };
+  document.addEventListener("keydown", e => { if (e.key === "Escape") resetAll(); });
+
+  // ---------- First-visit hint ----------
+  const hint = document.getElementById("hint");
+  if (navigator.maxTouchPoints > 0) document.getElementById("hintText").textContent = "👆 Tap a dot for details · pinch to zoom";
+  function dismissHint() { hint.classList.add("hide"); }
+  document.getElementById("hintClose").onclick = dismissHint;
+  setTimeout(dismissHint, 12000);
+
+  sizeHits();
+  setYear(2026);
+  openHome();
+})();
+</script>
+</body>
+</html>
